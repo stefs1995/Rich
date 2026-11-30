@@ -1,0 +1,10 @@
+RICH - paket aplikasi HP (PWA)
+
+1. Buat repo baru di GitHub (boleh private jika akun mendukung Pages privat; kalau publik, isinya hanya kode kosong tanpa data keuanganmu).
+2. Unggah semua file di folder ini ke repo (index.html, sw.js, manifest.webmanifest, 3 ikon).
+3. Settings > Pages > Deploy from a branch > main > / (root). Tunggu 1-2 menit, alamatnya: https://NAMAMU.github.io/NAMA-REPO/
+4. Buka alamat itu di Chrome HP > menu titik tiga > "Instal aplikasi" / "Tambahkan ke layar utama". Rich muncul seperti aplikasi, jalan tanpa internet, data tersimpan di HP.
+5. Pindahkan data lama: di Rich versi Claude buka menu > Data & cadangan > Unduh cadangan. Di Rich HP buka Data & cadangan > pilih file cadangan > Gabungkan.
+6. Jadi APK (opsional): buka pwabuilder.com, tempel alamat GitHub Pages, pilih Android > Download. Pasang file APK-nya di HP.
+
+Catatan: data hanya ada di HP. Unduh cadangan rutin (tiap minggu) dan simpan filenya di Google Drive.
