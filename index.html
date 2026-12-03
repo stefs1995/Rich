@@ -1078,8 +1078,8 @@ function toneCls(r){return r>=1?'bar-exp':r>=.8?'bar-warn':''}
 
 // ----- dialog engine
 let dlgCb=null;
-function openDlg(html,opt){const bg=$('#dlgbg'),d=$('#dlg');d.className=opt&&opt.mid?'mid':'';bg.className=opt&&opt.mid?'center':'';d.innerHTML=html;bg.hidden=false;dlgCb=(opt&&opt.on)||null;if(opt&&opt.mount)opt.mount(d);const f=$('[autofocus]',d);if(f)setTimeout(()=>f.focus(),30)}
-function closeDlg(){$('#dlgbg').hidden=true;$('#dlg').innerHTML='';dlgCb=null}
+function openDlg(html,opt){const bg=$('#dlgbg'),d=$('#dlg');d.className=opt&&opt.mid?'mid':'';bg.className=opt&&opt.mid?'center':'';d.innerHTML=html;bg.hidden=false;dlgCb=(opt&&opt.on)||null;if(opt&&opt.mount)opt.mount(d);const f=$('[autofocus]',d);if(f)setTimeout(()=>f.focus(),30);syncHist()}
+function closeDlg(){$('#dlgbg').hidden=true;$('#dlg').innerHTML='';dlgCb=null;syncHist()}
 function confirmDlg(msg,yes,onYes){
   openDlg(`<h2>${esc(msg)}</h2><div class="acts"><button class="btn" data-act="closedlg">Batal</button><button class="btn danger" data-act="dlgyes">${esc(yes||'Ya')}</button></div>`,{mid:true,on:onYes});
 }
@@ -1378,7 +1378,8 @@ function viewData(){
   const n=ALL.length;
   return `${STANDALONE?'':`<div class="card"><h3>Data awal</h3><p class="small">${S.imported?'Data awal sudah dimuat pada '+dLabel(S.imported)+'.':'Muat riwayat dari aplikasi lamamu yang sudah kusiapkan (Sep 2025 – 20 Nov 2026).'}</p>${S.imported?'':`<div class="btns"><button class="btn pri" data-act="firstload">Muat data awal</button></div>`}</div>`}
   <div class="card"><h3>Impor CSV</h3><p class="small">Dari ekspor MyMoney Pro atau CSV dengan kolom tanggal, jumlah, akun. Yang sudah ada dilewati.</p><input type="file" id="imp-file" accept=".csv,text/csv"><p id="imp-out" class="small"></p></div>
-  <div class="card"><h3>Ekspor & cadangan</h3><p class="small">${n} transaksi. Cadangan terakhir: ${S.lastBackup?dLabel(S.lastBackup):'belum pernah'}.</p><div class="btns"><button class="btn" data-act="export">Ekspor CSV</button><button class="btn pri" data-act="backup">Unduh cadangan</button></div><p class="small" style="margin-top:12px">Pulihkan dari cadangan</p><input type="file" id="bk-file" accept=".json,application/json"><div id="bk-pend"></div></div>`;
+  <div class="card"><h3>Ekspor & cadangan</h3><p class="small">${n} transaksi. Cadangan terakhir: ${S.lastBackup?dLabel(S.lastBackup):'belum pernah'}.</p><div class="btns"><button class="btn" data-act="export">Ekspor CSV</button><button class="btn pri" data-act="backup">Unduh cadangan</button></div><p class="small" style="margin-top:12px">Pulihkan dari cadangan</p><input type="file" id="bk-file" accept=".json,application/json"><div id="bk-pend"></div></div>
+  <div class="card tone-bad"><h3>Hapus semua data</h3><p class="small">Menghapus semua catatan, akun tambahan, kategori buatanmu, anggaran, target, wishlist, dan pengaturan, lalu mengembalikan semuanya ke bawaan. Tidak bisa dibatalkan, jadi unduh cadangan dulu.</p><div class="btns"><button class="btn danger" data-act="wipe">Hapus semua data</button></div></div>`;
 }
 // ----- kalkulator & sheet catat
 function calc(expr){
@@ -1407,9 +1408,9 @@ function openEntry(preset){
   if(!canWrite())return;
   E=Object.assign({id:null,t:'out',acc:lastAcc(),cat:'',to:'',n:'',tag:'',bk:'',fee:'',a2:'',d:TODAY,expr:'0',more:false},preset||{});
   if(E.t==='tf'&&!E.to){const o=S.accounts.find(a=>a.active!==false&&a.id!==E.acc);E.to=o?o.id:''}
-  $('#entry').hidden=false;$('#fab').hidden=true;renderEntry();
+  $('#entry').hidden=false;$('#fab').hidden=true;renderEntry();syncHist();
 }
-function closeEntry(){E=null;$('#entry').hidden=true;render()}
+function closeEntry(){E=null;$('#entry').hidden=true;render();syncHist()}
 const IDX={v:null,n:-1};
 function idx(){if(IDX.n!==ALL.length){IDX.v=noteIndex(ALL);IDX.n=ALL.length}return IDX.v}
 function renderEntry(){
@@ -1674,7 +1675,15 @@ function csvOf(){const m=accMap(),q=v=>'"'+String(v==null?'':v).replace(/"/g,'""
 function blobSave(filename,data){
   try{const type=/\.json$/.test(filename)?'application/json':/\.csv$/.test(filename)?'text/csv':'text/plain';const url=URL.createObjectURL(new Blob([data],{type:type+';charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);return true}catch(e){return false}
 }
+async function nativeSave(filename,data){
+  const C=window.Capacitor;
+  if(!(C&&C.isNativePlatform&&C.isNativePlatform()))return null;
+  const P=C.Plugins||{};if(!P.Filesystem||!P.Share)return false;
+  try{const r=await P.Filesystem.writeFile({path:filename,data:String(data),directory:'CACHE',encoding:'utf8'});await P.Share.share({title:filename,url:r.uri,dialogTitle:'Simpan atau kirim file'});return true}
+  catch(e){return /cancel/i.test(String((e&&e.message)||e))?'cancel':false}
+}
 async function save(filename,data,ok){
+  if(!dl&&STANDALONE){const n=await nativeSave(filename,data);if(n===true){if(ok)toast(ok);return true}if(n==='cancel')return false;if(n===false){toast('Berbagi file gagal.');return false}}
   if(!dl){if(STANDALONE&&blobSave(filename,data)){if(ok)toast(ok);return true}toast('Unduhan tidak tersedia di tampilan ini.');return false}
   try{await dl.save({filename,data});if(ok)toast(ok);return true}catch(e){if(!e||e.code!=='declined')toast('Unduhan gagal.');return false}
 }
@@ -1710,13 +1719,50 @@ async function askClaude(){
   catch(e){out.textContent=e&&e.code==='not_granted'?'Izin ditolak. Kamu bisa mencobanya lagi kapan saja.':e&&e.code==='rate_limited'?'Terlalu sering, coba lagi sebentar lagi.':'Analisa belum bisa dibuat sekarang.'}
   btn.disabled=false;
 }
+function wipeDlg(){
+  openDlg(`<h2>Hapus semua data?</h2><p class="small" style="text-align:center">${ALL.length} catatan, semua akun, kategori, anggaran, target, wishlist, dan pengaturan akan kembali ke bawaan. Ini tidak bisa dibatalkan.</p><div class="btns" style="justify-content:center"><button class="btn sm" data-act="wipebackup">Unduh cadangan dulu</button></div><label>Ketik HAPUS untuk melanjutkan</label><input id="f-wipe" autocomplete="off" autocapitalize="characters"><div class="acts"><button class="btn" data-act="closedlg">Batal</button><button class="btn danger" data-act="dlgyes">Hapus semuanya</button></div>`,{on:()=>{if(V('f-wipe').trim().toUpperCase()!=='HAPUS'){toast('Ketik HAPUS dulu.');return}wipeAll()}});
+}
+function wipeAll(){
+  if(!canWrite())return;
+  const old=Object.keys(TXM);
+  S=normalize(null);TXM={};pendRestore=null;IDX.n=-1;
+  F={q:'',t:'',a:'',c:'',tag:'',n:80,on:false};showSearch=false;curYM=TODAY.slice(0,7);anaMode='exp';
+  if(mode==='cloud')old.forEach(k=>enqueue(()=>txCol.doc(k).delete()));
+  else{try{localStorage.removeItem('kasfani.v2')}catch(e){}}
+  saveState();closeDlg();toast('Semua data dihapus. Kembali ke bawaan.');goto('catatan');render();
+}
 function tickRemind(key){const ym=TODAY.slice(0,7);(S.remind[ym]=S.remind[ym]||{})[key]=true;saveState();render()}
-// ----- routing
-function goto(r){if(location.hash==='#'+r){route=r;window.scrollTo(0,0);render()}else location.hash='#'+r}
-function syncRoute(){const h=location.hash.replace('#','');route=(ROUTES.includes(h)||SUBS[h])?h:'catatan';window.scrollTo(0,0);drawer(false);render()}
+// ----- routing & tombol Kembali
+// Catatan adalah beranda. Layar lain dibuka di atas Catatan, jadi Kembali selalu mundur satu langkah
+// (jendela/menu tertutup dulu, lalu ke Catatan, baru keluar aplikasi).
+let hist=0,syncing=false,syncTarget=0,pendingNav=null;
+const curRoute=()=>location.hash.replace('#','')||'catatan';
+const ovCount=()=>(!$('#dlgbg').hidden?1:0)+(E?1:0)+(drawerOpen?1:0);
+function syncHist(){
+  if(syncing)return;
+  const want=ovCount();
+  if(hist<want){try{while(hist<want){history.pushState({ov:hist+1},'',location.href);hist++}}catch(e){hist=want}}
+  else if(hist>want){syncing=true;syncTarget=want;try{history.go(-(hist-want))}catch(e){syncing=false;hist=want}}
+}
+function closeTop(){if(!$('#dlgbg').hidden)closeDlg();else if(E)closeEntry();else if(drawerOpen)drawer(false)}
+window.addEventListener('popstate',()=>{
+  if(syncing){syncing=false;hist=syncTarget;syncHist();if(!syncing&&pendingNav){const r=pendingNav;pendingNav=null;goto(r)}return}
+  if(hist>0){hist--;closeTop()}
+});
+function goto(r){
+  if(syncing){pendingNav=r;return}
+  const cur=curRoute();
+  if(r===cur){syncRoute();return}
+  try{
+    if(r==='catatan'){history.back();return}
+    if(cur==='catatan'){history.pushState(null,'','#'+r)}else history.replaceState(null,'','#'+r);
+    syncRoute();
+  }catch(e){location.hash='#'+r}
+}
+function syncRoute(){const h=curRoute();route=(ROUTES.includes(h)||SUBS[h])?h:'catatan';window.scrollTo(0,0);if(drawerOpen)drawer(false);render()}
 function drawer(on){
-  drawerOpen=on;const w=$('#drawerwrap');w.hidden=!on;
-  if(on){const pend=reminders(S,CTX,TODAY).pending;$('#drawer').innerHTML=`<div class="dh"><b>Rich</b><div class="small">${mode==='cloud'?'Tersimpan privat di akunmu':'Data tersimpan di HP ini'}</div></div>${MEMBERS.map(([k,i,l])=>`<a href="#${k}">${ico(i)}${l}${k==='pengingat'&&pend?`<span class="n">${pend}</span>`:''}</a>`).join('')}`}
+  drawerOpen=on;const w=$('#drawerwrap');w.hidden=!on;syncHist();
+  if(on){const pend=reminders(S,CTX,TODAY).pending;$('#drawer').innerHTML=`<div class="dh"><b>Rich</b><div class="small">${mode==='cloud'?'Tersimpan privat di akunmu':'Data tersimpan di HP ini'}</div></div>${MEMBERS.map(([k,i,l])=>`<a href="#${k}" data-act="nav" data-id="${k}">${ico(i)}${l}${k==='pengingat'&&pend?`<span class="n">${pend}</span>`:''}</a>`).join('')}`}
 }
 // ----- events
 document.addEventListener('click',e=>{
@@ -1724,6 +1770,7 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act,id=el.dataset.id;
   switch(a){
+    case 'nav':e.preventDefault();drawer(false);goto(id);break;
     case 'drawer':drawer(true);break;case 'closedrawer':drawer(false);break;
     case 'back':goto('catatan');break;
     case 'tab':goto(id);break;
@@ -1785,7 +1832,9 @@ document.addEventListener('click',e=>{
     case 'movejajan':{const J=jajanRadar(CTX,curYM),ids=new Set(J.cand.map(t=>t.id)),touched=new Set();for(const ym of Object.keys(TXM))(TXM[ym]||[]).forEach(t=>{if(ids.has(t.id)){t.cat='Jajan';touched.add(ym)}});touched.forEach(saveMonth);render();toast(ids.size+' catatan dipindah ke Jajan');break}
     case 'reptxt':save('laporan-'+curYM+'.txt',monthlyReport(CTX,S,curYM,TODAY).lines.join('\n'));break;
     case 'export':if(!ALL.length)toast('Belum ada transaksi.');else save('kas-fani-transaksi.csv',csvOf());break;
-    case 'backup':doBackup();break;case 'recapcsv':recapCsv();break;
+    case 'backup':doBackup();break;
+    case 'wipe':wipeDlg();break;
+    case 'wipebackup':doBackup();break;case 'recapcsv':recapCsv();break;
     case 'rmerge':restore(false);break;case 'rreplace':restore(true);break;
     case 'remtick':tickRemind(id);break;
     case 'pickicon':{const g=el.closest('.igrid');$('#'+g.dataset.for).value=id;$$('button',g).forEach(b=>b.classList.toggle('on',b.dataset.id===id));break}
@@ -1815,6 +1864,7 @@ window.addEventListener('hashchange',syncRoute);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#dlgbg').hidden)closeDlg();else if(E)closeEntry()}});
 // ----- start
 async function connect(){
+  {const c=curRoute();if(c!=='catatan'&&(ROUTES.includes(c)||SUBS[c])){try{history.replaceState(null,'','#catatan');history.pushState(null,'','#'+c)}catch(e){}}}
   localLoad();syncRoute();
   try{
     const cl=window.claude;if(!cl||!cl.use)throw 0;
