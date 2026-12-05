@@ -592,17 +592,11 @@ function mapCat(t,cat){
   return hit?{cat:hit[0],extra:''}:{cat:'Lainnya',extra:cat};
 }
 function csvRule(t,cat,note,v,opt){
+  // Ikuti MyMoney Pro: tiap nominal tetap di akunnya sendiri, tanpa menebak deposito/piutang/bitcoin.
   const c=cat.toLowerCase(),n=note.toLowerCase();
-  if(t==='in'&&c==='sisa bulan lalu')return opt&&opt.keepOpening?{adj:1,cat:'Saldo awal'}:{skip:1};
-  if(t==='in'&&c==='pengembalian'&&v>=500000)return {tfFrom:'piutang'};
+  if(t==='in'&&c==='sisa bulan lalu')return {adj:1,cat:'Saldo awal'};
   if(t==='in'&&c==='unaware saving')return {adj:1,cat:'Koreksi saldo'};
-  if(t==='out'&&c==='investasi'){
-    if(/loss|rugi/.test(n))return {adj:-1,cat:'Perubahan nilai'};
-    if(/deposito/.test(n))return {tf:'deposito'};
-    if(/btc|bitcoin|crypto|kripto/.test(n))return {tf:'btc'};
-    return {tf:'trading'};
-  }
-  if(t==='out'&&c==='peminjaman')return {tf:'piutang'};
+  if(t==='out'&&c==='investasi'&&/loss|rugi/.test(n))return {adj:-1,cat:'Perubahan nilai'};
   return null;
 }
 function mapCSV(rows,accounts,opt){
